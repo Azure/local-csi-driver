@@ -33,7 +33,7 @@ jobs:
           - name: local-csi-manager
             dockerfile: Dockerfile.manager
         arch:
-          - runs-on: ubuntu-latest
+          - runs-on: ubuntu-24.04
             platforms: linux/amd64
             tag-suffix: amd64
           - runs-on: ubuntu-24.04-arm
@@ -44,7 +44,7 @@ jobs:
       contents: read
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@05e31511f85b41b11d1cf0ef85d0992719546e2c # v2.21.0
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
           disable-sudo: true
@@ -56,14 +56,14 @@ jobs:
           persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
+        uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
 
       - name: Set build date
         id: build-date
         run: echo "date=$(date -u +"%Y-%m-%dT%H:%M:%SZ")" >> "$GITHUB_OUTPUT"
 
       - name: Docker build (export tarball)
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: ${{ matrix.image.dockerfile }}
@@ -81,7 +81,7 @@ jobs:
             BUILD_DATE=${{ steps.build-date.outputs.date }}
 
       - name: Upload image artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-${{ matrix.image.name }}-${{ matrix.arch.tag-suffix }}
           path: /tmp/${{ matrix.image.name }}-${{ matrix.arch.tag-suffix }}.tar

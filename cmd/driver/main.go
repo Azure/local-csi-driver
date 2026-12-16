@@ -71,7 +71,8 @@ func main() {
 	var podName string
 	var podUID string
 	var namespace string
-	var csiAddr string
+	var csiNodeAddr string
+	var csiControllerAddr string
 	var metricsAddr string
 	var probeAddr string
 	var pprofAddr string
@@ -88,6 +89,9 @@ func main() {
 	var enableLVGarbageCollection bool
 	var enableLVMOrphanCleanup bool
 	var lvmOrphanCleanupInterval time.Duration
+	var volumeWipeEnabled bool
+	var volumeWipeInterval time.Duration
+	var volumeWipeConcurrency int
 	var runAlongsideWebhook bool
 	var diskPathPrefixes string
 	var diskModels string
@@ -100,8 +104,10 @@ func main() {
 		"The UID of the pod this agent is running on. Used as the subject for node-scoped events.")
 	flag.StringVar(&namespace, "namespace", "default",
 		"The namespace to use for creating objects.")
-	flag.StringVar(&csiAddr, "csi-bind-address", "unix:///tmp/csi.sock",
-		"The address the CSI endpoint binds to. Format: <proto>://<address>")
+	flag.StringVar(&csiNodeAddr, "csi-node-bind-address", "unix:///tmp/csi.sock",
+		"The address the CSI Node endpoint binds to. Format: <proto>://<address>")
+	flag.StringVar(&csiControllerAddr, "csi-controller-bind-address", "unix:///tmp/csi-controller.sock",
+		"The address the CSI Controller endpoint binds to. Must differ from the Node endpoint. Format: <proto>://<address>")
 	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
 		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
@@ -131,6 +137,12 @@ func main() {
 		"If enabled, the LVM orphan cleanup controller will periodically scan and clean up orphaned LVM volumes on the node.")
 	flag.DurationVar(&lvmOrphanCleanupInterval, "lvm-orphan-cleanup-interval", 30*time.Minute,
 		"Interval for the LVM orphan cleanup controller to scan and clean up orphaned volumes.")
+	flag.BoolVar(&volumeWipeEnabled, "volume-wipe-enabled", true,
+		"Sanitize deleted logical volumes before their extents are reused. Disable only as an emergency mitigation; deleted volume data may be exposed to later volumes.")
+	flag.DurationVar(&volumeWipeInterval, "volume-wipe-interval", lvm.DefaultReaperInterval,
+		"Backstop interval for the volume wipe reaper to sweep for volumes awaiting sanitization. Deletions are signalled directly, so this only covers volumes inherited from a previous process.")
+	flag.IntVar(&volumeWipeConcurrency, "volume-wipe-concurrency", lvm.DefaultReaperConcurrency,
+		"Number of volumes sanitized concurrently. Zeroing is bound by device write bandwidth, so raising this increases interference with running workloads without increasing throughput.")
 	flag.BoolVar(&runAlongsideWebhook, "run-alongside-webhook", false,
 		"If set, indicates that the driver is running alongside a separate webhook deployment. This affects PV node affinity behavior.")
 	flag.StringVar(&diskPathPrefixes, "disk-path-prefixes", "",
@@ -274,7 +286,16 @@ func main() {
 	//
 	// Volume client is an abstraction that understands csi requests and
 	// responses and how to implement them for a storage type.
-	volumeClient, err := lvm.New(podName, nodeName, namespace, enableCleanup, deviceProbe, lvmMgr, tp)
+	volumeClient, err := lvm.New(
+		podName,
+		nodeName,
+		namespace,
+		enableCleanup,
+		deviceProbe,
+		lvmMgr,
+		tp,
+		lvm.WithVolumeWipeEnabled(volumeWipeEnabled),
+	)
 	if err != nil {
 		logAndExit(err, "unable to create lvm volume client")
 	}
@@ -300,6 +321,20 @@ func main() {
 	if err := mgr.Add(startupDiag); err != nil {
 		logAndExit(err, "unable to add startup diagnostic to manager")
 	}
+
+	// Setup the wipe reaper.
+	wipeReaper, err := lvm.NewReaper(volumeClient, recorder, lvm.ReaperConfig{
+		Interval:    volumeWipeInterval,
+		Concurrency: volumeWipeConcurrency,
+	})
+	if err != nil {
+		logAndExit(err, "unable to create volume wipe reaper")
+	}
+	if err := wipeReaper.SetupWithManager(mgr); err != nil {
+		logAndExit(err, "unable to setup volume wipe reaper with manager")
+	}
+	log.Info("volume wipe reaper configured", "enabled", volumeWipeEnabled,
+		"interval", volumeWipeInterval, "concurrency", volumeWipeConcurrency)
 
 	// Setup PV garbage collection controller to clean up orphaned LVM volumes
 	// when PV node annotations don't match the current node
@@ -350,7 +385,7 @@ func main() {
 	}
 
 	// Create the CSI server.
-	csiServer, err := server.NewCombined(csiAddr, driver.NewCombined(nodeName, selfPod, volumeClient, mgr.GetClient(), runAlongsideWebhook, recorder, tp), t)
+	csiServer, err := server.NewCombined(csiNodeAddr, csiControllerAddr, driver.NewCombined(nodeName, selfPod, volumeClient, mgr.GetClient(), runAlongsideWebhook, recorder, tp), t)
 	if err != nil {
 		logAndExit(err, "unable to create csi server")
 	}

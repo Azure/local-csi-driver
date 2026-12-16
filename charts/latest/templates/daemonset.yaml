@@ -74,7 +74,8 @@ spec:
         - --pod-name=$(POD_NAME)
         - --pod-uid=$(POD_UID)
         - --namespace=$(POD_NAMESPACE)
-        - --csi-bind-address=unix:///csi/csi.sock
+        - --csi-node-bind-address=unix:///csi-node/csi.sock
+        - --csi-controller-bind-address=unix:///csi-controller/csi.sock
         - --worker-threads={{ .Values.scalability.driver.workerThreads }}
         - --kube-api-qps={{ .Values.scalability.driver.kubeApi.qps }}
         - --kube-api-burst={{ .Values.scalability.driver.kubeApi.burst }}
@@ -92,6 +93,9 @@ spec:
         - --enable-lv-garbage-collection={{ .Values.cleanup.lvGarbageCollection.enabled }}
         - --enable-lvm-orphan-cleanup={{ .Values.cleanup.lvmOrphanCleanup.enabled }}
         - --lvm-orphan-cleanup-interval={{ .Values.cleanup.lvmOrphanCleanup.interval }}
+        - --volume-wipe-enabled={{ .Values.cleanup.volumeWipe.enabled }}
+        - --volume-wipe-interval={{ .Values.cleanup.volumeWipe.interval }}
+        - --volume-wipe-concurrency={{ .Values.cleanup.volumeWipe.concurrency }}
         - --run-alongside-webhook={{ .Values.webhook.hyperconverged.enabled | default false }}
 
         - --disk-path-prefixes={{ join "," (.Values.diskSelection.addonPathPrefixes | default list) }}
@@ -150,17 +154,22 @@ spec:
         terminationMessagePath: /tmp/termination-log
         terminationMessagePolicy: FallbackToLogsOnError
         volumeMounts:
+        - name: api-credentials
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+          readOnly: true
         - mountPath: /dev
           name: device
-        - mountPath: /csi
-          name: csi-socket-dir
+        - mountPath: /csi-node
+          name: node-socket-dir
+        - mountPath: /csi-controller
+          name: controller-socket-dir
         - mountPath: /var/lib/kubelet/
           mountPropagation: Bidirectional
           name: mountpoint-dir
 
       - name: csi-provisioner
         args:
-        - --csi-address=/csi/csi.sock
+        - --csi-address=/csi-controller/csi.sock
         - --node-deployment
         - --http-endpoint=:{{ .Values.observability.csiProvisioner.http.port }}
         - --retry-interval-start=1s
@@ -169,7 +178,7 @@ spec:
         - --kube-api-qps={{ .Values.scalability.csiProvisioner.kubeApi.qps }}
         - --kube-api-burst={{ .Values.scalability.csiProvisioner.kubeApi.burst }}
         - --extra-create-metadata
-        - --feature-gates=Topology=true
+        - --feature-gates=Topology=true,VolumeAttributesClass=false
         - --strict-topology=true
         - --enable-capacity
         - --capacity-ownerref-level=0
@@ -190,11 +199,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.nodeName
-        {{- if hasPrefix "/" .Values.image.csiProvisioner.repository }}
-        image: "{{ .Values.image.baseRepo }}{{ .Values.image.csiProvisioner.repository }}:{{ .Values.image.csiProvisioner.tag }}"
-        {{- else }}
-        image: "{{ .Values.image.csiProvisioner.repository }}:{{ .Values.image.csiProvisioner.tag }}"
-        {{- end }}
+        image: {{ include "chart.sidecarImage" (dict "image" .Values.image.csiProvisioner "baseRepo" .Values.image.baseRepo) | quote }}
         imagePullPolicy: {{ .Values.image.csiProvisioner.pullPolicy }}
         livenessProbe:
           failureThreshold: 1
@@ -215,13 +220,17 @@ spec:
             drop:
               - ALL
         volumeMounts:
-        - mountPath: /csi
-          name: csi-socket-dir
+        - name: api-credentials
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+          readOnly: true
+        - mountPath: /csi-controller
+          name: controller-socket-dir
 
       - name: csi-resizer
         args:
-        - --csi-address=/csi/csi.sock
+        - --csi-address=/csi-controller/csi.sock
         - --timeout=240s
+        - --feature-gates=VolumeAttributesClass=false
         - --handle-volume-inuse-error=false
         - --http-endpoint=:{{ .Values.observability.csiResizer.http.port }}
         - --v={{ .Values.observability.csiResizer.log.level }}
@@ -230,11 +239,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: metadata.namespace
-        {{- if hasPrefix "/" .Values.image.csiResizer.repository }}
-        image: "{{ .Values.image.baseRepo }}{{ .Values.image.csiResizer.repository }}:{{ .Values.image.csiResizer.tag }}"
-        {{- else }}
-        image: "{{ .Values.image.csiResizer.repository }}:{{ .Values.image.csiResizer.tag }}"
-        {{- end }}
+        image: {{ include "chart.sidecarImage" (dict "image" .Values.image.csiResizer "baseRepo" .Values.image.baseRepo) | quote }}
         imagePullPolicy: {{ .Values.image.csiResizer.pullPolicy }}
         ports:
         - containerPort: {{ .Values.observability.csiResizer.http.port }}
@@ -248,21 +253,20 @@ spec:
             drop:
               - ALL
         volumeMounts:
-        - mountPath: /csi
-          name: csi-socket-dir
+        - name: api-credentials
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+          readOnly: true
+        - mountPath: /csi-controller
+          name: controller-socket-dir
 
       - name: csi-registrar
         args:
-        - --csi-address=/csi/csi.sock
+        - --csi-address=/csi-node/csi.sock
         - --kubelet-registration-path=/var/lib/kubelet/plugins/localdisk.csi.acstor.io/csi.sock
         - --http-endpoint=:{{ .Values.observability.nodeDriverRegistrar.http.port }}
         - --v={{ .Values.observability.nodeDriverRegistrar.log.level }}
         env:
-        {{- if hasPrefix "/" .Values.image.nodeDriverRegistrar.repository }}
-        image: "{{ .Values.image.baseRepo }}{{ .Values.image.nodeDriverRegistrar.repository }}:{{ .Values.image.nodeDriverRegistrar.tag }}"
-        {{- else }}
-        image: "{{ .Values.image.nodeDriverRegistrar.repository }}:{{ .Values.image.nodeDriverRegistrar.tag }}"
-        {{- end }}
+        image: {{ include "chart.sidecarImage" (dict "image" .Values.image.nodeDriverRegistrar "baseRepo" .Values.image.baseRepo) | quote }}
         imagePullPolicy: {{ .Values.image.nodeDriverRegistrar.pullPolicy }}
         livenessProbe:
           failureThreshold: 1
@@ -284,8 +288,8 @@ spec:
             drop:
               - ALL
         volumeMounts:
-        - mountPath: /csi
-          name: csi-socket-dir
+        - mountPath: /csi-node
+          name: node-socket-dir
         - mountPath: /registration
           name: registration-dir
 
@@ -296,9 +300,28 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       serviceAccountName: {{ .Values.name }}-node
+      automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
       tolerations: {{- toYaml .Values.daemonset.tolerations | nindent 8 }}
       volumes:
+      - name: api-credentials
+        projected:
+          defaultMode: 420
+          sources:
+          - serviceAccountToken:
+              path: token
+              expirationSeconds: 3607
+          - configMap:
+              name: kube-root-ca.crt
+              items:
+              - key: ca.crt
+                path: ca.crt
+          - downwardAPI:
+              items:
+              - path: namespace
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.namespace
       - hostPath:
           path: /dev
           type: Directory
@@ -306,7 +329,9 @@ spec:
       - hostPath:
           path: /var/lib/kubelet/plugins/localdisk.csi.acstor.io/
           type: DirectoryOrCreate
-        name: csi-socket-dir
+        name: node-socket-dir
+      - name: controller-socket-dir
+        emptyDir: {}
       - hostPath:
           path: /var/lib/kubelet/plugins_registry/
           type: Directory

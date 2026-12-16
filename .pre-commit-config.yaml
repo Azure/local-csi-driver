@@ -12,7 +12,7 @@ repos:
   - id: check-xml
   - id: check-json
 - repo: https://github.com/golangci/golangci-lint
-  rev: 6d2288e072e6f9c9bca28180cae9ce58a049c912 # v2.13.1
+  rev: 25c5369a93aacb8cccea0d46e1569ca4a194564d # v2.15.0
   hooks:
   - id: golangci-lint-full
 - repo: https://github.com/hadolint/hadolint
@@ -20,11 +20,11 @@ repos:
   hooks:
     - id: hadolint-docker
 - repo: https://github.com/igorshubovych/markdownlint-cli
-  rev: 5b5dddc4fb0f83c3ea1fc5616fa63e115dce83e0 # v0.49.1
+  rev: bf6d1792b8bc7f6cc93f10cc27735a4cb0c38e47 # v0.50.1
   hooks:
   - id: markdownlint-fix-docker
 - repo: https://github.com/pycqa/flake8
-  rev: c48217e1fc006c2dddd14df54e83b67da15de5cd # 7.3.0
+  rev: 1c7fec1973ed3a7c192dbe1e96906fbbd1dbe49e # 7.5.0
   hooks:
   - id: flake8
 - repo: https://github.com/codespell-project/codespell
@@ -38,12 +38,13 @@ repos:
   hooks:
   - id: actionlint-docker
 - repo: https://github.com/zizmorcore/zizmor-pre-commit
-  rev: 451b56af716f9f0d0c2b816503a3fd0cf8b036fa # v1.29.0
+  rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # v1.33.1
   hooks:
   - id: zizmor
     args:
     - --no-progress
     - --persona=auditor
+    - --fix
 - repo: https://github.com/tcort/markdown-link-check
   rev: 275c27c5035a5b4a656fe0e21a4c1403c118c767 # v3.15.0
   hooks:

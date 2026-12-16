@@ -421,6 +421,10 @@ add-copyright:
 kubeconform-lint: kubeconform-helm ## Lint all Kubernetes manifests using kubeconform.
 	$(HELM) kubeconform --verbose --summary --strict charts/latest
 
+.PHONY: test-helm
+test-helm: helm ## Test rendered Helm chart metadata and selectors.
+	HELM="$(HELM)" go test ./test/helm -count=1 -v
+
 define create-kind-cluster
 	if $(KIND) get clusters | grep -q kind; then \
 		echo "Cluster 'kind' already exists"; \
@@ -506,7 +510,7 @@ HELM ?= $(LOCALBIN)/helm
 ## Tool Versions
 GOMOCK_VERSION ?= $(shell go list -m -f '{{.Version}}' go.uber.org/mock)
 ENVTEST_VERSION ?= release-0.21
-KIND_VERSION ?= v0.29.0
+KIND_VERSION ?= v0.30.0
 GOLANGCI_LINT_VERSION ?= v2.6.0
 GO_JUNIT_REPORT_VERSION ?= v2.1.0
 PROMETHEUS_VERSION ?= v0.77.1

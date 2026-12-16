@@ -1,10 +1,14 @@
 # Name used for creating resources.
 name: csi-local
 
+# Additional resource metadata labels; does not change Pod labels or selectors.
+# Chart-owned app, app.kubernetes.io/{component,name,instance,version,managed-by},
+# and helm.sh/chart labels cannot be overridden.
+commonLabels: {}
+
 # Container image configuration.
 image:
-  # The base repository for the container images. Will be used when `repository`
-  # begins with a '/' for a specific image.
+  # Registry prefix for default MCR sidecars and legacy '/' repositories.
   baseRepo: mcr.microsoft.com
   driver:
     repository: localcsidriver.azurecr.io/acstor/local-csi-driver
@@ -16,16 +20,19 @@ image:
     tag:
     pullPolicy: IfNotPresent
   csiProvisioner:
-    repository: /oss/v2/kubernetes-csi/csi-provisioner
-    tag: v5.2.0
+    image:
+      repository: mcr.microsoft.com/oss/v2/kubernetes-csi/csi-provisioner
+      tag: v6.4.1
     pullPolicy: IfNotPresent
   csiResizer:
-    repository: /oss/v2/kubernetes-csi/csi-resizer
-    tag: v1.13.2
+    image:
+      repository: mcr.microsoft.com/oss/v2/kubernetes-csi/csi-resizer
+      tag: v2.3.1
     pullPolicy: IfNotPresent
   nodeDriverRegistrar:
-    repository: /oss/v2/kubernetes-csi/csi-node-driver-registrar
-    tag: v2.16.0
+    image:
+      repository: mcr.microsoft.com/oss/v2/kubernetes-csi/csi-node-driver-registrar
+      tag: v2.18.1
     pullPolicy: IfNotPresent
 
 # DaemonSet configuration.
@@ -63,7 +70,8 @@ daemonset:
 # EXPERIMENTAL: This feature is experimental and may change in future releases.
 # When raid.enabled is true, mdadm is used to create a RAID 0 array from unused
 # NVMe devices, with LVM layered on top. When raid.enabled is false, the driver
-# uses individual NVMe devices directly with LVM (no RAID striping across devices).
+# creates LVM RAID 0 logical volumes when the volume group has multiple physical
+# volumes.
 # Note: Migrating from mdadm-based RAID to non-RAID is not currently supported.
 raid:
   # Enables mdadm-based software RAID 0 on the nodes.
@@ -113,6 +121,23 @@ cleanup:
     # Interval for scanning and cleaning up orphaned LVM volumes
     interval: 5m
 
+  # Volume sanitization configuration.
+  #
+  # Deleted logical volumes are zeroed before their extents return to the
+  # volume group's free pool, so that a subsequent volume cannot read the
+  # previous tenant's data.
+  volumeWipe:
+    # Enables volume sanitization. Disable only as an emergency mitigation:
+    # deleted volume data may be exposed to later volumes on the same node.
+    enabled: true
+    # Backstop sweep interval. Deletions are signalled directly, so this only
+    # covers volumes inherited from a previous driver process.
+    interval: 60s
+    # Volumes sanitized concurrently per node. Zeroing is bound by device write
+    # bandwidth, so raising this increases interference with running workloads
+    # without increasing throughput.
+    concurrency: 1
+
   # PV cleanup controller configuration.
   # This controller watches for Released PersistentVolumes and removes finalizers
   # when nodes are unavailable, allowing PVs to be deleted.
@@ -145,7 +170,8 @@ capacityTemplate:
 webhook:
   enforceEphemeral:
     # Enables the enforce ephemeral PVC validation webhook, which enforces that PVCs are
-    # ephemeral, or that the `localdisk.csi.acstor.io/accept-ephemeral-storage` label is set to `true`.
+    # ephemeral, or that the `localdisk.csi.acstor.io/accept-ephemeral-storage`
+    # annotation is set to `true`.
     enabled: true
   hyperconverged:
     # Enables the hyperconverged pod mutation webhook. Required to allow pods to
@@ -224,7 +250,7 @@ manager:
               - key: app.kubernetes.io/component
                 operator: In
                 values:
-                - webhook
+                - manager
             topologyKey: kubernetes.io/hostname
     # Extra environment variables
     env: []
