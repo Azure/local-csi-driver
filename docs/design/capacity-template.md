@@ -5,9 +5,9 @@
 The Kubernetes Cluster Autoscaler (CA) decides whether scaling up a node group
 will help a pending pod by simulating scheduling onto a *template node*
 synthesised from an existing node in that group. When a pod's PVC uses a CSI
-driver whose `CSIStorageCapacity` objects are *node-specific* (e.g. selected by
-`kubernetes.io/hostname`), no capacity object exists for the simulated template
-node, the scheduler's storage-capacity check fails, and CA refuses to scale up
+driver whose `CSIStorageCapacity` objects are *node-specific*, no matching
+capacity object exists for the simulated template node, the scheduler's
+storage-capacity check fails, and CA refuses to scale up
 the group. This is upstream issue
 [kubernetes/autoscaler#9700][autoscaler-9700].
 
@@ -16,10 +16,10 @@ The local-csi-driver runs the external-provisioner sidecar in node-local mode
 DaemonSet pod handles its own Provision/Delete requests. Capacity tracking is
 a separate feature, enabled by `--enable-capacity` on the same sidecar; the
 combination of strict per-node topology and capacity tracking causes each
-DaemonSet pod to publish a `CSIStorageCapacity` keyed by hostname for
-accurate per-node accounting. That accuracy is exactly what breaks CA's
-simulation - the simulated template node has a synthetic hostname for which
-no capacity object exists.
+DaemonSet pod to publish a `CSIStorageCapacity` keyed by
+`topology.localdisk.csi.acstor.io/node` for accurate per-node accounting.
+That accuracy is exactly what breaks CA's simulation - its template node does
+not match any real node's capacity selector.
 
 ## Goals
 
@@ -76,6 +76,11 @@ instance-type label is portable across cloud providers. Other useful values:
 | `kubernetes.azure.com/agentpool`   | AKS node pool (per-pool overrides)        |
 | `topology.kubernetes.io/zone`      | Failure domain (zonal capacity skew)      |
 
+Only live Nodes carrying the driver's `topology.localdisk.csi.acstor.io/node`
+label contribute groups. This checks registration, not current Pod health or
+usable NVMe capacity. For pool-specific driver placement, group by agent pool
+so eligible and ineligible pools sharing a SKU do not share a template.
+
 **Topology selector.** Each managed `CSIStorageCapacity.NodeTopology`
 selects on **both** labels:
 
@@ -122,8 +127,12 @@ characters.
 ### Disabled by default
 
 The controller is opt-in via `--enable-capacity-template` (Helm value
-`cleanup.capacityTemplate.enabled`), since clusters that do not use Cluster
+`capacityTemplate.enabled`), since clusters that do not use Cluster
 Autoscaler do not need it.
+
+Capacity templates are configured independently of garbage collection.
+Move existing chart overrides from `cleanup.capacityTemplate` to the top-level
+`capacityTemplate` section. The manager's CLI flags are unchanged.
 
 ## Limitations
 

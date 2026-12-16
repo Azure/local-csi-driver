@@ -159,7 +159,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, _ ctrl.Request) (ctrl.Result
 	}
 	groups := map[string]struct{}{}
 	for i := range nodes.Items {
-		v := nodes.Items[i].Labels[groupKey]
+		node := &nodes.Items[i]
+		if _, registered := node.Labels[lvm.TopologyKey]; !registered {
+			continue
+		}
+		v := node.Labels[groupKey]
 		if v == "" {
 			continue
 		}
@@ -287,7 +291,10 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			return e.Object.GetLabels()[groupKey] != ""
 		},
 		UpdateFunc: func(e event.UpdateEvent) bool {
-			return e.ObjectOld.GetLabels()[groupKey] != e.ObjectNew.GetLabels()[groupKey]
+			_, wasRegistered := e.ObjectOld.GetLabels()[lvm.TopologyKey]
+			_, registered := e.ObjectNew.GetLabels()[lvm.TopologyKey]
+			return e.ObjectOld.GetLabels()[groupKey] != e.ObjectNew.GetLabels()[groupKey] ||
+				wasRegistered != registered
 		},
 		GenericFunc: func(event.GenericEvent) bool { return false },
 	}

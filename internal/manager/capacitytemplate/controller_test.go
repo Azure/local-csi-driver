@@ -49,7 +49,7 @@ func node(name, group string) *corev1.Node {
 	return &corev1.Node{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:   name,
-			Labels: map[string]string{DefaultNodeGroupLabelKey: group},
+			Labels: map[string]string{DefaultNodeGroupLabelKey: group, lvm.TopologyKey: name},
 		},
 	}
 }
@@ -115,6 +115,37 @@ func TestReconcile_CreatesOnePerNodeGroupAndStorageClass(t *testing.T) {
 	}
 	if _, ok := groups["groupB"]; !ok {
 		t.Errorf("missing capacity for groupB: %v", groups)
+	}
+}
+
+func TestReconcile_OnlyRegisteredNodeGroups(t *testing.T) {
+	ctx := context.Background()
+	unregistered := node("n2", "groupB")
+	delete(unregistered.Labels, lvm.TopologyKey)
+	r, c := newReconciler(t,
+		storageClass("local", map[string]string{CapacityAnnotation: "100Gi"}),
+		node("n1", "groupA"), unregistered,
+	)
+	for _, registered := range []bool{false, true, false} {
+		if registered {
+			unregistered.Labels[lvm.TopologyKey] = unregistered.Name
+		} else {
+			delete(unregistered.Labels, lvm.TopologyKey)
+		}
+		if err := c.Update(ctx, unregistered); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Reconcile(ctx, ctrl.Request{}); err != nil {
+			t.Fatal(err)
+		}
+		got := listCapacities(t, c)
+		want := 1
+		if registered {
+			want = 2
+		}
+		if len(got) != want || got[0].Labels[NodeGroupLabel] != "groupA" {
+			t.Fatalf("registered=%v: got %v, want %d registered groups", registered, got, want)
+		}
 	}
 }
 

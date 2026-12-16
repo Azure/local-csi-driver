@@ -47,7 +47,7 @@ const (
 	isNotMountPoint          = validTargetPath + "notmount"
 	invalidTargetPath        = "invalidTargetPath"
 	permissionError          = "permissionError"
-	testTopologyKey          = corev1.LabelHostname
+	testTopologyKey          = "topology." + driverName + "/node"
 	selectedNodeAnnotation   = "testlocaldisk.csi.acstor.io/selected-node"
 	selectedInitialNodeParam = "testlocaldisk.csi.acstor.io/selected-initial-node"
 )

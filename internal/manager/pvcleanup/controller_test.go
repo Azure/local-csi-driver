@@ -95,7 +95,7 @@ func TestExtractHostnamesFromPV(t *testing.T) {
 								{
 									MatchExpressions: []corev1.NodeSelectorRequirement{
 										{
-											Key:      "topology.kubernetes.io/zone",
+											Key:      "kubernetes.io/hostname",
 											Operator: corev1.NodeSelectorOpIn,
 											Values:   []string{"node-1"},
 										},

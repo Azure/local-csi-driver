@@ -113,7 +113,7 @@ spec:
     required:
       nodeSelectorTerms:
         - matchExpressions:
-            - key: kubernetes.io/hostname
+            - key: topology.localdisk.csi.acstor.io/node
               operator: In
               values:
                 - nvme-node-0

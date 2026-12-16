@@ -17,8 +17,8 @@ import (
 )
 
 // TrimNode is a controller-runtime cache transform that strips Node
-// objects down to only the fields the manager actually reads (the Ready
-// condition). This keeps memory usage proportional to the number of
+// objects down to only the fields the manager actually reads (labels and the
+// Ready condition). This keeps memory usage proportional to the number of
 // nodes rather than the size of each Node object, which can be tens of
 // KB once labels, annotations, addresses, images, and managed fields
 // are included.
@@ -42,6 +42,7 @@ func TrimNode(obj any) (any, error) {
 		TypeMeta: node.TypeMeta,
 		ObjectMeta: metav1.ObjectMeta{
 			Name:            node.Name,
+			Labels:          node.Labels,
 			Namespace:       node.Namespace,
 			UID:             node.UID,
 			ResourceVersion: node.ResourceVersion,

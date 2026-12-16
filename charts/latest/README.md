@@ -82,6 +82,12 @@ and their default values.
 | `observability.nodeDriverRegistrar.http.port` | csi-node-driver-registrar health and metrics port.                                                                                                                          | `8092`                                                                                                                   |
 <!-- markdownlint-enable MD033 -->
 
+## Capacity Templates
+
+Capacity templates use the top-level `capacityTemplate` configuration,
+independently of cleanup controllers. Move existing `cleanup.capacityTemplate`
+overrides to this section; manager CLI flags are unchanged.
+
 ## RAID Configuration
 
 The local-csi-driver supports automatic RAID 0 array creation via mdadm for
