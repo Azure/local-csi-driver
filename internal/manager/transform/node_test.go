@@ -19,7 +19,11 @@ var (
 			Kind:       "Node",
 		},
 		ObjectMeta: metav1.ObjectMeta{
-			Name:            "test-node",
+			Name: "test-node",
+			Labels: map[string]string{
+				corev1.LabelInstanceTypeStable:          "Standard_L8s_v3",
+				"topology.localdisk.csi.acstor.io/node": "test-node",
+			},
 			UID:             "12345678-1234-1234-1234-123456789012",
 			ResourceVersion: "1",
 		},
@@ -53,6 +57,7 @@ func TestTrimNode(t *testing.T) {
 				TypeMeta: node.TypeMeta,
 				ObjectMeta: metav1.ObjectMeta{
 					Name:            node.Name,
+					Labels:          node.Labels,
 					UID:             node.UID,
 					ResourceVersion: node.ResourceVersion,
 				},

@@ -179,6 +179,12 @@ The driver binary has its own command-line defaults. Values supplied by the
 chart override those defaults. For example, the binary orphan scan interval is
 `30m`, while the chart deploys `5m`.
 
+## Capacity templates
+
+Capacity templates use the top-level `capacityTemplate` configuration,
+independently of cleanup controllers. Move existing `cleanup.capacityTemplate`
+overrides to this section; manager CLI flags are unchanged.
+
 ## Resource metadata labels
 
 Use `commonLabels` to add labels to chart resource metadata, including the

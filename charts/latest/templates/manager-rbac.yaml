@@ -1,4 +1,4 @@
-{{- if or .Values.webhook.enforceEphemeral.enabled .Values.webhook.hyperconverged.enabled .Values.cleanup.pvCleanup.enabled }}
+{{- if or .Values.webhook.enforceEphemeral.enabled .Values.webhook.hyperconverged.enabled .Values.cleanup.pvCleanup.enabled .Values.capacityTemplate.enabled }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -60,7 +60,7 @@ rules:
   - list
   - watch
 {{- end }}
-{{- if or .Values.webhook.enforceEphemeral.enabled .Values.webhook.hyperconverged.enabled }}
+{{- if or .Values.webhook.enforceEphemeral.enabled .Values.webhook.hyperconverged.enabled .Values.capacityTemplate.enabled }}
 - apiGroups:
   - storage.k8s.io
   resources:
@@ -92,7 +92,7 @@ rules:
   - list
   - watch
 {{- end }}
-{{- if or .Values.webhook.hyperconverged.enabled .Values.cleanup.pvCleanup.enabled }}
+{{- if or .Values.webhook.hyperconverged.enabled .Values.cleanup.pvCleanup.enabled .Values.capacityTemplate.enabled }}
 - apiGroups:
   - ""
   resources:
@@ -101,6 +101,20 @@ rules:
   - get
   - list
   - watch
+{{- end }}
+{{- if .Values.capacityTemplate.enabled }}
+- apiGroups:
+  - storage.k8s.io
+  resources:
+  - csistoragecapacities
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
 {{- end }}
 - apiGroups:
   - ""

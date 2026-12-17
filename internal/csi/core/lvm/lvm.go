@@ -43,6 +43,10 @@ const (
 
 	// TopologyKey is the expected key used in the volume request to specify the
 	// node where the volume should be placed.
+	// Do not rename: this key is persisted in PV nodeAffinity. In an upgrade,
+	// a v0.4.1 PV selecting this key=node-1 does not match NodeGetInfo returning
+	// kubernetes.io/hostname=node-1. The node-local provisioner then skips
+	// DeleteVolume, leaving the PV Released and the LV allocated.
 	TopologyKey = "topology.localdisk.csi.acstor.io/node"
 
 	// Raid0LvType is the logical volume type for raid0.
