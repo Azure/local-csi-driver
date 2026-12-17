@@ -314,21 +314,7 @@ func main() {
 		log.Info("PV cleanup controller disabled")
 	}
 
-	// Register capacity-template controller if enabled
-	if enableCapacityTemplate {
-		log.Info("registering capacity-template controller",
-			"nodeGroupLabelKey", capacityTemplateNodeGroupLabel)
-		if err := (&capacitytemplate.Reconciler{
-			Client:            mgr.GetClient(),
-			Namespace:         namespace,
-			NodeGroupLabelKey: capacityTemplateNodeGroupLabel,
-		}).SetupWithManager(mgr); err != nil {
-			logAndExit(err, "unable to register capacity-template controller")
-		}
-		log.Info("capacity-template controller registered successfully")
-	} else {
-		log.Info("capacity-template controller disabled")
-	}
+	registerCapacityTemplateController(mgr, enableCapacityTemplate, namespace, capacityTemplateNodeGroupLabel)
 
 	// Register webhooks once certificates are ready
 	go func() {
@@ -362,6 +348,23 @@ func main() {
 	log.Info("starting manager")
 	if err := mgr.Start(ctx); err != nil {
 		logAndExit(err, "problem running manager")
+	}
+}
+
+func registerCapacityTemplateController(mgr ctrl.Manager, enabled bool, namespace, nodeGroupLabel string) {
+	if enabled {
+		log.Info("registering capacity-template controller",
+			"nodeGroupLabelKey", nodeGroupLabel)
+		if err := (&capacitytemplate.Reconciler{
+			Client:            mgr.GetClient(),
+			Namespace:         namespace,
+			NodeGroupLabelKey: nodeGroupLabel,
+		}).SetupWithManager(mgr); err != nil {
+			logAndExit(err, "unable to register capacity-template controller")
+		}
+		log.Info("capacity-template controller registered successfully")
+	} else {
+		log.Info("capacity-template controller disabled")
 	}
 }
 
