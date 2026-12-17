@@ -12,11 +12,11 @@ repos:
   - id: check-xml
   - id: check-json
 - repo: https://github.com/golangci/golangci-lint
-  rev: 25c5369a93aacb8cccea0d46e1569ca4a194564d # v2.15.0
+  rev: 4142a21e995c290ebc506d2009f7d12be660f01d # v2.16.0
   hooks:
   - id: golangci-lint-full
 - repo: https://github.com/hadolint/hadolint
-  rev: 2eece55955ced00200be9729e9728cb7dacca505 # v2.15.1
+  rev: 362774a60f0f9bec4aabb7c6c367a7c40630ee00 # v2.16.1
   hooks:
     - id: hadolint-docker
 - repo: https://github.com/igorshubovych/markdownlint-cli
@@ -71,6 +71,6 @@ repos:
     files: ^charts/latest
     pass_filenames: false
 - repo: https://github.com/koalaman/shellcheck-precommit
-  rev: 99470f5e12208ff0fb17ab81c3c494f7620a1d8d # v0.11.0
+  rev: fa7775332effdcc0cc63c567b64307237ac8f875 # v0.12.0
   hooks:
   - id: shellcheck
