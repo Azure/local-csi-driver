@@ -103,8 +103,7 @@ users to add their own node selection criteria.
 */}}
 {{- define "chart.nodeAffinity" -}}
 nodeAffinity:
-  {{- if .Values.daemonset.nodeAffinity }}
-  {{- if .Values.daemonset.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution }}
+  {{- if and .Values.daemonset.nodeAffinity .Values.daemonset.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution }}
   requiredDuringSchedulingIgnoredDuringExecution:
     nodeSelectorTerms:
     {{- range .Values.daemonset.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms }}
@@ -135,15 +134,10 @@ nodeAffinity:
       {{- end }}
       {{- end }}
     {{- end }}
-  {{- end }}
-  {{- if .Values.daemonset.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution }}
-  preferredDuringSchedulingIgnoredDuringExecution:
-  {{- toYaml .Values.daemonset.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution | nindent 4 }}
-  {{- end }}
   {{- else }}
   requiredDuringSchedulingIgnoredDuringExecution:
     nodeSelectorTerms:
-    # Default mandatory constraints when no custom nodeAffinity provided
+    # Default mandatory constraints when no required nodeAffinity is provided
     - matchExpressions:
       - key: kubernetes.io/os
         operator: In
@@ -154,5 +148,9 @@ nodeAffinity:
         values:
         - amd64
         - arm64
+  {{- end }}
+  {{- if and .Values.daemonset.nodeAffinity .Values.daemonset.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution }}
+  preferredDuringSchedulingIgnoredDuringExecution:
+  {{- toYaml .Values.daemonset.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution | nindent 4 }}
   {{- end }}
 {{- end }}

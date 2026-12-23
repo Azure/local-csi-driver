@@ -122,13 +122,14 @@ manager:
 	}
 }
 
-func render(t *testing.T, values string) []json.RawMessage {
+func render(t *testing.T, values string, args ...string) []json.RawMessage {
 	t.Helper()
 	helm := os.Getenv("HELM")
 	if helm == "" {
 		helm = "helm"
 	}
-	cmd := exec.Command(helm, "template", "labels-test", "../../charts/latest", "--namespace", "test", "--values", "-")
+	args = append([]string{"template", "labels-test", "../../charts/latest", "--namespace", "test", "--values", "-"}, args...)
+	cmd := exec.Command(helm, args...)
 	cmd.Stdin = strings.NewReader(values)
 	output, err := cmd.CombinedOutput()
 	if err != nil {

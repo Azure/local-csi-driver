@@ -422,8 +422,9 @@ kubeconform-lint: kubeconform-helm ## Lint all Kubernetes manifests using kubeco
 	$(HELM) kubeconform --verbose --summary --strict charts/latest
 
 .PHONY: test-helm
-test-helm: helm ## Test rendered Helm chart metadata and selectors.
-	HELM="$(HELM)" go test ./test/helm -count=1 -v
+test-helm: helm envtest ## Test rendered Helm chart metadata, selectors, and cluster lookups.
+	HELM="$(HELM)" KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) --bin-dir $(LOCALBIN) -p path)" \
+		go test ./test/helm -count=1 -v
 
 define create-kind-cluster
 	if $(KIND) get clusters | grep -q kind; then \

@@ -166,6 +166,13 @@ webhook:
     # LoadBalancer.
     type: ClusterIP
 
+# Creates a CSIStorageCapacity for Cluster Autoscaler template nodes for each
+# StorageClass of this driver that exists at helm install or upgrade time.
+# See https://github.com/kubernetes/autoscaler/issues/9700.
+templateNodeCapacity:
+  enabled: true
+  defaultCapacity: 8Ei
+
 # Manager configuration.
 manager:
   serviceAccount:
