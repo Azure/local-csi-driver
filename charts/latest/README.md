@@ -130,6 +130,8 @@ including critical findings; scan and upload errors still fail the jobs.
 | `webhook.service.port` | Webhook Service port. | `443` |
 | `webhook.service.targetPort` | Manager webhook listener port. | `9443` |
 | `webhook.service.type` | Kubernetes Service type for the webhook. | `ClusterIP` |
+| `templateNodeCapacity.enabled` | Create a `CSIStorageCapacity` for Cluster Autoscaler template nodes for each StorageClass of this driver found during install or upgrade. | `true` |
+| `templateNodeCapacity.defaultCapacity` | Capacity reported for Cluster Autoscaler template nodes. | `8Ei` |
 | `manager.serviceAccount.annotations` | Annotations added to the manager service account. | `{}` |
 | `manager.deployment.replicas` | Number of manager replicas. | `2` |
 | `manager.deployment.podSecurityContext` | Additional manager Pod security context. | `{}` |
@@ -293,6 +295,22 @@ defaults.
 Disk selection is process-wide and is not configured through StorageClass
 parameters. See [Disk Selection](../../docs/design/disk-selection.md) for the
 selection and safety model.
+
+## Cluster Autoscaler template node capacity
+
+Cluster Autoscaler v1.33.5+, v1.34.4+, v1.35.1+, and v1.36.0+ label the
+template nodes they simulate during scale-up with
+`cluster-autoscaler.kubernetes.io/template-node: "true"`. For each StorageClass
+whose provisioner is `localdisk.csi.acstor.io`, the chart creates a
+`CSIStorageCapacity` matching that label, so Pending pods with local volumes
+can trigger scale-up
+([kubernetes/autoscaler#9700](https://github.com/kubernetes/autoscaler/issues/9700)).
+
+StorageClasses are found with Helm `lookup` only when the release is installed
+or upgraded, so upgrade the release (for example, with `helm upgrade`) after
+creating or deleting one; `helm template` renders none. Lower
+`defaultCapacity` to the local NVMe capacity of new nodes to avoid scaling up
+for volumes they cannot hold.
 
 ## Related documentation
 

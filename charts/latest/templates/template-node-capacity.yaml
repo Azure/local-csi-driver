@@ -1,0 +1,30 @@
+{{- if .Values.templateNodeCapacity.enabled }}
+{{- $affinity := include "chart.nodeAffinity" . | fromYaml }}
+{{- range $storageClass := get (lookup "storage.k8s.io/v1" "StorageClass" "" "") "items" | default list }}
+{{- if eq $storageClass.provisioner "localdisk.csi.acstor.io" }}
+{{- range $index, $term := $affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms }}
+{{- /* Gt and Lt are the only node affinity operators label selectors lack, so skip terms using them. */}}
+{{- if not (regexMatch `"operator":"[GL]t"` (toJson $term.matchExpressions)) }}
+---
+apiVersion: storage.k8s.io/v1
+kind: CSIStorageCapacity
+metadata:
+  name: {{ $.Values.name }}-template-node-{{ $storageClass.metadata.name }}-{{ $index }}
+  namespace: '{{ $.Release.Namespace }}'
+  labels:
+  {{- include "chart.labels" $ | nindent 4 }}
+storageClassName: {{ $storageClass.metadata.name | quote }}
+nodeTopology:
+  matchLabels:
+    cluster-autoscaler.kubernetes.io/template-node: "true"
+    {{- with $.Values.daemonset.nodeSelector }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  matchExpressions:
+  {{- toYaml $term.matchExpressions | nindent 2 }}
+capacity: {{ $.Values.templateNodeCapacity.defaultCapacity | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

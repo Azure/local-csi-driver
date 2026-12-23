@@ -301,16 +301,23 @@ spec:
 
 ## Limitations
 
-### Cluster Autoscaler does not scale up on local NVMe capacity
+### Cluster Autoscaler scale-up for local NVMe capacity
 
-The Kubernetes [Cluster Autoscaler](https://github.com/kubernetes/autoscaler)
-does not consider `CSIStorageCapacity` when simulating scale-up. When a pod is
-Pending because no existing node has enough local NVMe capacity to bind its
-volume, the autoscaler may emit `NotTriggerScaleUp` (for example,
-`node(s) did not have enough free storage`) and will not add a new node, even
-though a new node would have sufficient local NVMe capacity available.
+When no existing node has enough local NVMe capacity for a Pending pod's
+volume, the [Cluster Autoscaler](https://github.com/kubernetes/autoscaler)
+adds a node only if a `CSIStorageCapacity` matches its template node.
+Otherwise it emits `NotTriggerScaleUp` (for example,
+`node(s) did not have enough free storage`).
 
-#### Workaround
+With Cluster Autoscaler v1.33.5+, v1.34.4+, v1.35.1+, or v1.36.0+, the Helm
+chart provides these objects for StorageClasses that exist when the release is
+installed or upgraded, so upgrade the release (for example, with
+`helm upgrade`) after creating a StorageClass. See
+[Cluster Autoscaler template node capacity][ca-template-node].
+
+[ca-template-node]: ../charts/latest/README.md#cluster-autoscaler-template-node-capacity
+
+#### Workaround for older Cluster Autoscaler versions
 
 For workloads that run one pod per node, add a required pod anti-affinity on
 `kubernetes.io/hostname`. This forces the autoscaler to make scale-up
